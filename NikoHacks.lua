@@ -1,18 +1,25 @@
 --[[
-    NIKO HACKS - Script Completo para Mobile (Interface Estilizada)
-    - Cantos arredondados, sombras, visual moderno
+    NIKO HACKS - Script Completo para Mobile
     Funcionalidades:
     - Speed/Jump ajustáveis
     - Fly (joystick nativo + direção da câmera)
     - Noclip
-    - Multi Jump (pulo infinito no ar, usando JumpRequest)
-    - Teleport por Toque (ativar/desativar, toque no mapa para teleportar)
+    - Multi Jump (pulo infinito no ar)
+    - Teleport por Toque
+    - ESP (ver jogadores)
+    - Aimbot (mirar no mais próximo)
+    - Invisível
+    - Full Bright
+    - Rejoin
+    - Server Hop
 ]]
 
 local Player = game.Players.LocalPlayer
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Mouse = Player:GetMouse()
+local Camera = workspace.CurrentCamera
+local TeleportService = game:GetService("TeleportService")
 
 -- ========== INTERFACE ==========
 local ScreenGui = Instance.new("ScreenGui")
@@ -29,7 +36,7 @@ MainFrame.Active = true
 MainFrame.Draggable = true
 MainFrame.Parent = ScreenGui
 
--- Sombra externa (Stroke)
+-- Sombra externa
 local Shadow = Instance.new("UIStroke")
 Shadow.Color = Color3.fromRGB(0, 0, 0)
 Shadow.Thickness = 3
@@ -42,7 +49,7 @@ local MainCorner = Instance.new("UICorner")
 MainCorner.CornerRadius = UDim.new(0, 12)
 MainCorner.Parent = MainFrame
 
--- Borda vermelha interna (Frame)
+-- Borda vermelha interna
 local Border = Instance.new("Frame")
 Border.Size = UDim2.new(1, -4, 1, -4)
 Border.Position = UDim2.new(0, 2, 0, 2)
@@ -147,7 +154,7 @@ UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 UIListLayout.SortOrder = Enum.SortOrder.LayoutOrder
 UIListLayout.Parent = ScrollingFrame
 
--- ========== FUNÇÕES AUXILIARES (com estilo) ==========
+-- ========== FUNÇÕES AUXILIARES ==========
 local function CreateButton(text, parent)
     local btn = Instance.new("TextButton")
     btn.Size = UDim2.new(1, -10, 0, 36)
@@ -222,6 +229,14 @@ local function CreateTextBox(labelText, placeholder, parent)
     return tb
 end
 
+local function AddSeparator(parent)
+    local sep = Instance.new("Frame")
+    sep.Size = UDim2.new(1, -10, 0, 1)
+    sep.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+    sep.BorderSizePixel = 0
+    sep.Parent = parent
+end
+
 -- ========== SEÇÕES DO MENU ==========
 CreateLabel("MOVIMENTO", ScrollingFrame)
 local SpeedTextBox = CreateTextBox("WalkSpeed", "16", ScrollingFrame)
@@ -238,15 +253,6 @@ ApplySpeedButton.MouseButton1Click:Connect(function()
     end
 end)
 
--- Separador moderno
-local function AddSeparator(parent)
-    local sep = Instance.new("Frame")
-    sep.Size = UDim2.new(1, -10, 0, 1)
-    sep.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
-    sep.BorderSizePixel = 0
-    sep.Parent = parent
-end
-
 AddSeparator(ScrollingFrame)
 
 -- ========== FLY ==========
@@ -258,7 +264,7 @@ local flyEnabled = false
 local flyConnection
 local bodyVelocity, bodyGyro
 
--- Botões de altitude flutuantes
+-- Botões de altitude
 local AltitudeControls = Instance.new("Frame")
 AltitudeControls.Size = UDim2.new(0, 70, 0, 120)
 AltitudeControls.Position = UDim2.new(1, -80, 0.5, -60)
@@ -528,6 +534,282 @@ end)
 
 AddSeparator(ScrollingFrame)
 
+-- ========== ESP ==========
+CreateLabel("ESP", ScrollingFrame)
+local ESPButton = CreateButton("Ativar ESP", ScrollingFrame)
+local espEnabled = false
+local espConnections = {}
+
+local function createESP(targetPlayer)
+    local character = targetPlayer.Character
+    if not character then return end
+    
+    local head = character:FindFirstChild("Head")
+    local humanoid = character:FindFirstChild("Humanoid")
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if not head or not root then return end
+
+    -- Billboard com nome e distância
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP_Billboard"
+    billboard.Size = UDim2.new(0, 200, 0, 40)
+    billboard.StudsOffset = Vector3.new(0, 3, 0)
+    billboard.AlwaysOnTop = true
+    billboard.Parent = head
+
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, 0, 0, 20)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = targetPlayer.Name
+    nameLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.TextSize = 14
+    nameLabel.Parent = billboard
+
+    local distanceLabel = Instance.new("TextLabel")
+    distanceLabel.Size = UDim2.new(1, 0, 0, 20)
+    distanceLabel.Position = UDim2.new(0, 0, 0, 20)
+    distanceLabel.BackgroundTransparency = 1
+    distanceLabel.Text = "0m"
+    distanceLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+    distanceLabel.Font = Enum.Font.Gotham
+    distanceLabel.TextSize = 12
+    distanceLabel.Parent = billboard
+
+    -- Box 3D ao redor do jogador
+    local box = Instance.new("SelectionBox")
+    box.Name = "ESP_Box"
+    box.Color3 = Color3.fromRGB(255, 0, 0)
+    box.LineThickness = 0.05
+    box.Transparency = 0.5
+    box.Adornee = root
+    box.Parent = root
+
+    -- Atualizar distância
+    local connection = RunService.RenderStepped:Connect(function()
+        if not character or not character.Parent then
+            billboard:Destroy()
+            box:Destroy()
+            return
+        end
+        local myChar = Player.Character
+        if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+            local dist = (myChar.HumanoidRootPart.Position - root.Position).Magnitude
+            distanceLabel.Text = math.floor(dist) .. "m"
+        end
+    end)
+
+    table.insert(espConnections, connection)
+end
+
+local function removeESP(targetPlayer)
+    local character = targetPlayer.Character
+    if not character then return end
+    local billboard = character:FindFirstChild("Head") and character.Head:FindFirstChild("ESP_Billboard")
+    if billboard then billboard:Destroy() end
+    local root = character:FindFirstChild("HumanoidRootPart")
+    if root then
+        local box = root:FindFirstChild("ESP_Box")
+        if box then box:Destroy() end
+    end
+end
+
+ESPButton.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    if espEnabled then
+        ESPButton.Text = "Desativar ESP"
+        ESPButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        -- Adiciona ESP para jogadores existentes
+        for _, p in ipairs(game.Players:GetPlayers()) do
+            if p ~= Player then
+                if p.Character then
+                    createESP(p)
+                end
+                p.CharacterAdded:Connect(function()
+                    if espEnabled then createESP(p) end
+                end)
+            end
+        end
+        
+        -- Novos jogadores
+        game.Players.PlayerAdded:Connect(function(p)
+            if espEnabled then
+                p.CharacterAdded:Connect(function()
+                    createESP(p)
+                end)
+            end
+        end)
+    else
+        ESPButton.Text = "Ativar ESP"
+        ESPButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        
+        for _, p in ipairs(game.Players:GetPlayers()) do
+            if p ~= Player then
+                removeESP(p)
+            end
+        end
+        
+        for _, conn in ipairs(espConnections) do
+            conn:Disconnect()
+        end
+        espConnections = {}
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
+-- ========== AIMBOT ==========
+CreateLabel("AIMBOT", ScrollingFrame)
+local AimbotButton = CreateButton("Ativar Aimbot", ScrollingFrame)
+local aimbotEnabled = false
+local aimbotConnection
+
+AimbotButton.MouseButton1Click:Connect(function()
+    aimbotEnabled = not aimbotEnabled
+    if aimbotEnabled then
+        AimbotButton.Text = "Desativar Aimbot"
+        AimbotButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        aimbotConnection = RunService.RenderStepped:Connect(function()
+            if not aimbotEnabled then return end
+            local myChar = Player.Character
+            if not myChar then return end
+            local myRoot = myChar:FindFirstChild("HumanoidRootPart")
+            if not myRoot then return end
+            
+            local closestPlayer = nil
+            local closestDist = math.huge
+            
+            for _, p in ipairs(game.Players:GetPlayers()) do
+                if p ~= Player and p.Character then
+                    local head = p.Character:FindFirstChild("Head")
+                    local root = p.Character:FindFirstChild("HumanoidRootPart")
+                    if head and root then
+                        local dist = (myRoot.Position - root.Position).Magnitude
+                        if dist < closestDist then
+                            closestDist = dist
+                            closestPlayer = head
+                        end
+                    end
+                end
+            end
+            
+            if closestPlayer then
+                Camera.CFrame = CFrame.new(Camera.CFrame.Position, closestPlayer.Position)
+            end
+        end)
+    else
+        AimbotButton.Text = "Ativar Aimbot"
+        AimbotButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        if aimbotConnection then
+            aimbotConnection:Disconnect()
+            aimbotConnection = nil
+        end
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
+-- ========== INVISÍVEL ==========
+CreateLabel("INVISÍVEL", ScrollingFrame)
+local InvisibleButton = CreateButton("Ficar Invisível", ScrollingFrame)
+local invisibleEnabled = false
+local invisibleConnection
+
+InvisibleButton.MouseButton1Click:Connect(function()
+    invisibleEnabled = not invisibleEnabled
+    if invisibleEnabled then
+        InvisibleButton.Text = "Ficar Visível"
+        InvisibleButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        invisibleConnection = RunService.RenderStepped:Connect(function()
+            if Player.Character then
+                for _, part in ipairs(Player.Character:GetDescendants()) do
+                    if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                        part.Transparency = 0.9
+                    end
+                end
+            end
+        end)
+    else
+        InvisibleButton.Text = "Ficar Invisível"
+        InvisibleButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        if invisibleConnection then
+            invisibleConnection:Disconnect()
+            invisibleConnection = nil
+        end
+        if Player.Character then
+            for _, part in ipairs(Player.Character:GetDescendants()) do
+                if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+                    part.Transparency = 0
+                end
+            end
+        end
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
+-- ========== FULL BRIGHT ==========
+CreateLabel("FULL BRIGHT", ScrollingFrame)
+local FullBrightButton = CreateButton("Ativar Full Bright", ScrollingFrame)
+local fullBrightEnabled = false
+
+FullBrightButton.MouseButton1Click:Connect(function()
+    fullBrightEnabled = not fullBrightEnabled
+    if fullBrightEnabled then
+        FullBrightButton.Text = "Desativar Full Bright"
+        FullBrightButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        game.Lighting.Brightness = 3
+        game.Lighting.ClockTime = 14
+        game.Lighting.FogEnd = 100000
+        game.Lighting.GlobalShadows = false
+        game.Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+    else
+        FullBrightButton.Text = "Ativar Full Bright"
+        FullBrightButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        game.Lighting.Brightness = 1
+        game.Lighting.ClockTime = 14
+        game.Lighting.FogEnd = 10000
+        game.Lighting.GlobalShadows = true
+        game.Lighting.OutdoorAmbient = Color3.fromRGB(0, 0, 0)
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
+-- ========== REJOIN ==========
+CreateLabel("SERVIDOR", ScrollingFrame)
+local RejoinButton = CreateButton("Rejoin (Mesmo Servidor)", ScrollingFrame)
+RejoinButton.MouseButton1Click:Connect(function()
+    TeleportService:Teleport(game.PlaceId, Player)
+end)
+
+local ServerHopButton = CreateButton("Server Hop (Aleatório)", ScrollingFrame)
+ServerHopButton.MouseButton1Click:Connect(function()
+    local Http = game:GetService("HttpService")
+    local servers = {}
+    local success, result = pcall(function()
+        return Http:JSONDecode(game:HttpGet("https://games.roblox.com/v1/games/" .. game.PlaceId .. "/servers/Public?limit=100"))
+    end)
+    
+    if success and result and result.data then
+        for _, server in ipairs(result.data) do
+            if server.playing < server.maxPlayers and server.id ~= game.JobId then
+                table.insert(servers, server.id)
+            end
+        end
+        
+        if #servers > 0 then
+            local randomServer = servers[math.random(1, #servers)]
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, randomServer, Player)
+        end
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
 -- ========== RESET ==========
 local ResetButton = CreateButton("Resetar Personagem", ScrollingFrame)
 ResetButton.MouseButton1Click:Connect(function()
@@ -540,7 +822,6 @@ end)
 local isMinimized = false
 local originalSize = MainFrame.Size
 
--- Botão flutuante para abrir o menu
 local OpenButton = Instance.new("TextButton")
 OpenButton.Size = UDim2.new(0, 48, 0, 48)
 OpenButton.Position = UDim2.new(0, 20, 0.5, -24)
@@ -594,4 +875,4 @@ OpenButton.MouseButton1Click:Connect(function()
     end
 end)
 
-ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 700)
+ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 1200)
