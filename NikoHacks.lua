@@ -882,8 +882,7 @@ local aimbotConnection
 AimbotButton.MouseButton1Click:Connect(function()
     aimbotEnabled = not aimbotEnabled
     if aimbotEnabled then
-        AimbotButton.Text = "Desativar Aimbot
-            "AimbotButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        AimbotButton.Text = "Desativar Aimbot" AimbotButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
         
         aimbotConnection = RunService.RenderStepped:Connect(function()
             if not aimbotEnabled then return end
