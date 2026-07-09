@@ -12,6 +12,10 @@
     - Full Bright
     - Rejoin
     - Server Hop
+    - Freecam
+    - X-Ray
+    - FreezeCam
+    - Tracers
 ]]
 
 local Player = game.Players.LocalPlayer
@@ -534,6 +538,153 @@ end)
 
 AddSeparator(ScrollingFrame)
 
+-- ========== FREECAM ==========
+CreateLabel("FREECAM", ScrollingFrame)
+local FreecamButton = CreateButton("Ativar Freecam", ScrollingFrame)
+local freecamEnabled = false
+local freecamConnection
+local freecamStartCFrame
+
+FreecamButton.MouseButton1Click:Connect(function()
+    freecamEnabled = not freecamEnabled
+    if freecamEnabled then
+        FreecamButton.Text = "Desativar Freecam"
+        FreecamButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        local char = Player.Character
+        if char then
+            freecamStartCFrame = Camera.CFrame
+        end
+        
+        local freecamSpeed = 50
+        
+        freecamConnection = RunService.RenderStepped:Connect(function()
+            if not freecamEnabled then return end
+            
+            local moveDir = Vector3.zero
+            
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+                moveDir += Camera.CFrame.LookVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then
+                moveDir -= Camera.CFrame.LookVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then
+                moveDir -= Camera.CFrame.RightVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then
+                moveDir += Camera.CFrame.RightVector
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then
+                moveDir += Vector3.new(0, 1, 0)
+            end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
+                moveDir -= Vector3.new(0, 1, 0)
+            end
+            
+            if moveDir.Magnitude > 0 then
+                Camera.CFrame = Camera.CFrame + (moveDir.Unit * freecamSpeed * 0.05)
+            end
+            
+            Camera.CameraType = Enum.CameraType.Scriptable
+        end)
+    else
+        FreecamButton.Text = "Ativar Freecam"
+        FreecamButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        
+        Camera.CameraType = Enum.CameraType.Custom
+        if freecamConnection then
+            freecamConnection:Disconnect()
+            freecamConnection = nil
+        end
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
+-- ========== X-RAY ==========
+CreateLabel("X-RAY", ScrollingFrame)
+local XRayButton = CreateButton("Ativar X-Ray", ScrollingFrame)
+local xrayEnabled = false
+local xrayConnection
+local originalTransparencies = {}
+
+XRayButton.MouseButton1Click:Connect(function()
+    xrayEnabled = not xrayEnabled
+    if xrayEnabled then
+        XRayButton.Text = "Desativar X-Ray"
+        XRayButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        -- Guarda transparências originais e aplica X-Ray
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and obj.Transparency < 1 then
+                originalTransparencies[obj] = obj.Transparency
+                obj.Transparency = 0.7
+            end
+        end
+        
+        -- Monitora novos objetos
+        xrayConnection = workspace.DescendantAdded:Connect(function(obj)
+            if obj:IsA("BasePart") and obj.Transparency < 1 then
+                originalTransparencies[obj] = obj.Transparency
+                obj.Transparency = 0.7
+            end
+        end)
+    else
+        XRayButton.Text = "Ativar X-Ray"
+        XRayButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        
+        if xrayConnection then
+            xrayConnection:Disconnect()
+            xrayConnection = nil
+        end
+        
+        -- Restaura transparências
+        for obj, originalTrans in pairs(originalTransparencies) do
+            if obj and obj.Parent then
+                obj.Transparency = originalTrans
+            end
+        end
+        originalTransparencies = {}
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
+-- ========== FREEZECAM ==========
+CreateLabel("FREEZECAM", ScrollingFrame)
+local FreezeCamButton = CreateButton("Ativar FreezeCam", ScrollingFrame)
+local freezecamEnabled = false
+local freezecamConnection
+local frozenCFrame
+
+FreezeCamButton.MouseButton1Click:Connect(function()
+    freezecamEnabled = not freezecamEnabled
+    if freezecamEnabled then
+        FreezeCamButton.Text = "Desativar FreezeCam"
+        FreezeCamButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        frozenCFrame = Camera.CFrame
+        
+        freezecamConnection = RunService.RenderStepped:Connect(function()
+            if not freezecamEnabled then return end
+            Camera.CFrame = frozenCFrame
+            Camera.CameraType = Enum.CameraType.Scriptable
+        end)
+    else
+        FreezeCamButton.Text = "Ativar FreezeCam"
+        FreezeCamButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        
+        Camera.CameraType = Enum.CameraType.Custom
+        if freezecamConnection then
+            freezecamConnection:Disconnect()
+            freezecamConnection = nil
+        end
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
 -- ========== ESP ==========
 CreateLabel("ESP", ScrollingFrame)
 local ESPButton = CreateButton("Ativar ESP", ScrollingFrame)
@@ -620,7 +771,6 @@ ESPButton.MouseButton1Click:Connect(function()
         ESPButton.Text = "Desativar ESP"
         ESPButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
         
-        -- Adiciona ESP para jogadores existentes
         for _, p in ipairs(game.Players:GetPlayers()) do
             if p ~= Player then
                 if p.Character then
@@ -632,7 +782,6 @@ ESPButton.MouseButton1Click:Connect(function()
             end
         end
         
-        -- Novos jogadores
         game.Players.PlayerAdded:Connect(function(p)
             if espEnabled then
                 p.CharacterAdded:Connect(function()
@@ -659,6 +808,71 @@ end)
 
 AddSeparator(ScrollingFrame)
 
+-- ========== TRACERS ==========
+CreateLabel("TRACERS", ScrollingFrame)
+local TracersButton = CreateButton("Ativar Tracers", ScrollingFrame)
+local tracersEnabled = false
+local tracersConnection
+local tracerLines = {}
+
+TracersButton.MouseButton1Click:Connect(function()
+    tracersEnabled = not tracersEnabled
+    if tracersEnabled then
+        TracersButton.Text = "Desativar Tracers"
+        TracersButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        
+        tracersConnection = RunService.RenderStepped:Connect(function()
+            -- Limpa linhas antigas
+            for _, line in ipairs(tracerLines) do
+                line:Destroy()
+            end
+            tracerLines = {}
+            
+            local myChar = Player.Character
+            if not myChar then return end
+            local myRoot = myChar:FindFirstChild("HumanoidRootPart")
+            if not myRoot then return end
+            
+            local screenPos = Camera:WorldToScreenPoint(myRoot.Position)
+            
+            for _, p in ipairs(game.Players:GetPlayers()) do
+                if p ~= Player and p.Character then
+                    local targetRoot = p.Character:FindFirstChild("HumanoidRootPart")
+                    if targetRoot then
+                        local targetScreenPos = Camera:WorldToScreenPoint(targetRoot.Position)
+                        
+                        if screenPos.Z > 0 and targetScreenPos.Z > 0 then
+                            local line = Drawing.new("Line")
+                            line.From = Vector2.new(screenPos.X, screenPos.Y)
+                            line.To = Vector2.new(targetScreenPos.X, targetScreenPos.Y)
+                            line.Color = Color3.fromRGB(255, 0, 0)
+                            line.Thickness = 1
+                            line.Transparency = 0.7
+                            line.Visible = true
+                            table.insert(tracerLines, line)
+                        end
+                    end
+                end
+            end
+        end)
+    else
+        TracersButton.Text = "Ativar Tracers"
+        TracersButton.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
+        
+        if tracersConnection then
+            tracersConnection:Disconnect()
+            tracersConnection = nil
+        end
+        
+        for _, line in ipairs(tracerLines) do
+            line:Destroy()
+        end
+        tracerLines = {}
+    end
+end)
+
+AddSeparator(ScrollingFrame)
+
 -- ========== AIMBOT ==========
 CreateLabel("AIMBOT", ScrollingFrame)
 local AimbotButton = CreateButton("Ativar Aimbot", ScrollingFrame)
@@ -668,8 +882,8 @@ local aimbotConnection
 AimbotButton.MouseButton1Click:Connect(function()
     aimbotEnabled = not aimbotEnabled
     if aimbotEnabled then
-        AimbotButton.Text = "Desativar Aimbot"
-        AimbotButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+        AimbotButton.Text = "Desativar Aimbot
+            "AimbotButton.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
         
         aimbotConnection = RunService.RenderStepped:Connect(function()
             if not aimbotEnabled then return end
@@ -875,4 +1089,4 @@ OpenButton.MouseButton1Click:Connect(function()
     end
 end)
 
-ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 1200)
+ScrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 1600)
